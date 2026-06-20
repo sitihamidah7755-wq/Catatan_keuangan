@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catatan Keuangan Simpel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        /* Custom scrollbar halus */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-200 min-h-screen pb-12">
+
+    <header class="bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-10 transition-colors">
+        <div class="max-w-md mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <i data-lucide="wallet" class="text-blue-500"></i>
+                <h1 class="text-xl font-bold tracking-tight">Uangku</h1>
+            </div>
+            <button id="themeToggle" class="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:scale-105 transition-transform">
+                <i id="themeIcon" data-lucide="moon" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto px-4 mt-6 space-y-6">
+        
+        <section class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl p-6 shadow-md">
+            <p class="text-sm opacity-80">Total Saldo Gabungan</p>
+            <h2 id="totalBalance" class="text-3xl font-bold mt-1">Rp 0</h2>
+        </section>
+
+        <section>
+            <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">Dompet Saya</h3>
+            <div id="walletsContainer" class="grid grid-cols-2 gap-3">
+                </div>
+        </section>
+
+        <section class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 transition-colors">
+            <h3 class="font-semibold text-lg mb-4 flex items-center gap-2">
+                <i data-lucide="plus-circle" class="text-emerald-500 w-5 h-5"></i> Catat Transaksi
+            </h3>
+            <form id="txForm" class="space-y-4">
+                <div class="grid grid-cols-2 gap-2 p-1 bg-gray-100 dark:bg-gray-700 rounded-xl">
+                    <button type="button" id="typeExpense" class="type-btn py-2 text-center rounded-lg font-medium text-sm transition-all bg-white dark:bg-gray-600 shadow-sm text-red-600 dark:text-red-400" onclick="setTxType('expense')">Pengeluaran</button>
+                    <button type="button" id="typeIncome" class="type-btn py-2 text-center rounded-lg font-medium text-sm transition-all text-gray-500 dark:text-gray-400" onclick="setTxType('income')">Pemasukan</button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium opacity-70 mb-1">Nominal (Rp)</label>
+                    <input type="number" id="txAmount" required placeholder="Contoh: 50000" class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium opacity-70 mb-1">Dompet</label>
+                        <select id="txWallet" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium opacity-70 mb-1">Kategori</label>
+                        <select id="txCategory" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium opacity-70 mb-1">Keterangan / Catatan</label>
+                    <input type="text" id="txNote" placeholder="Makan siang, gajian, dll..." class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                </div>
+
+                <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-md transition-colors text-sm">Simpan Transaksi</button>
+            </form>
+        </section>
+
+        <section>
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Riwayat Transaksi</h3>
+                <button onclick="clearAllData()" class="text-xs text-red-500 hover:underline flex items-center gap-1">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i> Hapus Semua
+                </button>
+            </div>
+            <div id="historyContainer" class="space-y-3">
+                </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- DATA DEFAULT (Disimpan di LocalStorage) ---
+        let wallets = JSON.parse(localStorage.getItem('wallets')) || [
+            { id: 'w1', name: 'Tunai', balance: 100000, icon: 'banknote', color: 'bg-emerald-500' },
+            { id: 'w2', name: 'Rekening Bank', balance: 500000, icon: 'credit-card', color: 'bg-blue-500' }
+        ];
+
+        const categories = {
+            expense: ['Makanan', 'Transportasi', 'Belanja', 'Hiburan', 'Lainnya'],
+            income: ['Gaji', 'Investasi', 'Pemberian', 'Lainnya']
+        };
+
+        let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+        let currentType = 'expense';
+
+        // --- SISTEM TEMA (DARK MODE) ---
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+            themeIcon.setAttribute('data-lucide', 'sun');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                themeIcon.setAttribute('data-lucide', 'moon');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                themeIcon.setAttribute('data-lucide', 'sun');
+            }
+            lucide.createIcons();
+        });
+
+        // --- FUNGSI INTERFAIS / RENDER ---
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num).toLocaleString('id-ID');
+        }
+
+        function setTxType(type) {
+            currentType = type;
+            const expBtn = document.getElementById('typeExpense');
+            const incBtn = document.getElementById('typeIncome');
+
+            if (type === 'expense') {
+                expBtn.className = "type-btn py-2 text-center rounded-lg font-medium text-sm transition-all bg-white dark:bg-gray-600 shadow-sm text-red-600 dark:text-red-400";
+                incBtn.className = "type-btn py-2 text-center rounded-lg font-medium text-sm transition-all text-gray-500 dark:text-gray-400";
+            } else {
+                incBtn.className = "type-btn py-2 text-center rounded-lg font-medium text-sm transition-all bg-white dark:bg-gray-600 shadow-sm text-emerald-600 dark:text-emerald-400";
+                expBtn.className = "type-btn py-2 text-center rounded-lg font-medium text-sm transition-all text-gray-500 dark:text-gray-400";
+            }
+            updateCategorySelect();
+        }
+
+        function updateCategorySelect() {
+            const select = document.getElementById('txCategory');
+            select.innerHTML = categories[currentType].map(cat => `<option value="${cat}">${cat}</option>`).join('');
+        }
+
+        function updateWalletSelect() {
+            const select = document.getElementById('txWallet');
+            select.innerHTML = wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+        }
+
+        function renderApp() {
+            // Update total saldo
+            const total = wallets.reduce((sum, w) => sum + w.balance, 0);
+            document.getElementById('totalBalance').innerText = formatRupiah(total);
+
+            // Render komponen dompet
+            const walletsContainer = document.getElementById('walletsContainer');
+            walletsContainer.innerHTML = wallets.map(w => `
+                <div class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 flex items-center gap-3">
+                    <div class="${w.color} p-2.5 rounded-lg text-white">
+                        <i data-lucide="${w.icon}" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 font-medium">${w.name}</p>
+                        <p class="font-bold text-sm mt-0.5">${formatRupiah(w.balance)}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // Render riwayat transaksi
+            const historyContainer = document.getElementById('historyContainer');
+            if (transactions.length === 0) {
+                historyContainer.innerHTML = `
+                    <div class="text-center py-8 text-gray-400 dark:text-gray-500 text-sm">
+                        <i data-lucide="clipboard-list" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                        Belum ada transaksi terhitung.
+                    </div>`;
+            } else {
+                historyContainer.innerHTML = transactions.map(tx => {
+                    const isExpense = tx.type === 'expense';
+                    const walletName = wallets.find(w => w.id === tx.walletId)?.name || 'Dompet';
+                    return `
+                        <div class="bg-white dark:bg-gray-800 p-3.5 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center transition-colors">
+                            <div class="flex items-center gap-3">
+                                <div class="${isExpense ? 'bg-red-100 dark:bg-red-900/30 text-red-600' : 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600'} p-2 rounded-lg">
+                                    <i data-lucide="${isExpense ? 'arrow-down-right' : 'arrow-up-right'}" class="w-4 h-4"></i>
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-sm">${tx.note || tx.category}</p>
+                                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">${walletName} • ${tx.category}</p>
+                                </div>
+                            </div>
+                            <p class="font-bold text-sm ${isExpense ? 'text-red-500' : 'text-emerald-500'}">
+                                ${isExpense ? '-' : '+'}${formatRupiah(tx.amount).replace('Rp ', '')}
+                            </p>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Simpan ke localstorage & refresh ikon
+            localStorage.setItem('wallets', JSON.stringify(wallets));
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+            lucide.createIcons();
+        }
+
+        // --- AKSI / LOGIKA BISNIS ---
+        document.getElementById('txForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const amount = parseInt(document.getElementById('txAmount').value);
+            const walletId = document.getElementById('txWallet').value;
+            const category = document.getElementById('txCategory').value;
+            const note = document.getElementById('txNote').value.trim();
+
+            const walletIndex = wallets.findIndex(w => w.id === walletId);
+            
+            if (currentType === 'expense') {
+                wallets[walletIndex].balance -= amount;
+            } else {
+                wallets[walletIndex].balance += amount;
+            }
+
+            // Tambahkan ke paling atas list
+            transactions.unshift({
+                id: Date.now().toString(),
+                type: currentType,
+                amount,
+                walletId,
+                category,
+                note,
+                date: new Date().toISOString()
+            });
+
+            // Reset form
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txNote').value = '';
+            
+            renderApp();
+        });
+
+        function clearAllData() {
+            if (confirm('Apakah Anda yakin ingin menghapus semua riwayat transaksi? Saldo dompet akan di-reset.')) {
+                localStorage.removeItem('transactions');
+                localStorage.removeItem('wallets');
+                transactions = [];
+                wallets = [
+                    { id: 'w1', name: 'Tunai', balance: 0, icon: 'banknote', color: 'bg-emerald-500' },
+                    { id: 'w2', name: 'Rekening Bank', balance: 0, icon: 'credit-card', color: 'bg-blue-500' }
+                ];
+                renderApp();
+            }
+        }
+
+        // --- INISIALISASI AWAL ---
+        updateWalletSelect();
+        updateCategorySelect();
+        renderApp();
+    </script>
+</body>
+</html>
